@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Kalshi dry-run scoreboard</title>
+<style>
+  :root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--txt:#e2e8f0;--dim:#94a3b8;--up:#22c55e;--dn:#ef4444}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;padding:16px;background:var(--bg);color:var(--txt)}
+  h1{font-size:1.3rem;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:.85rem;margin-bottom:14px}
+  .wrap{overflow-x:auto;max-width:1050px}
+  table{border-collapse:collapse;width:100%;min-width:640px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+  th{background:var(--panel);position:sticky;top:0;font-weight:600;font-size:.85rem}
+  td:nth-child(2),th:nth-child(2){text-align:left}
+  small{color:var(--dim)}
+  .name{cursor:pointer;font-weight:600;border-bottom:1px dashed var(--dim)}
+  .def td{background:#111c33;text-align:left;color:#cbd5e1;font-size:.9rem;border-bottom:1px solid var(--line)}
+  .up{color:var(--up)} .dn{color:var(--dn)}
+  .note{color:var(--dim);font-size:.8rem;max-width:1050px;margin-top:14px;line-height:1.5}
+  .stale{color:#f59e0b}
+</style>
+</head>
+<body>
+<h1>Kalshi dry-run scoreboard</h1>
+<div class="sub" id="upd">Loading…</div>
+<div class="wrap"><table>
+  <thead><tr><th>#</th><th>Strategy <small>(tap for rules)</small></th><th>Time logged</th><th>Starting wallet</th>
+  <th>P&amp;L</th><th>Current wallet</th><th>Trades</th><th>Win rate</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<div class="note">
+  Paper trading only: no real money and no real orders. Every trade is simulated against Kalshi's live order book
+  (fills at the real asks, Kalshi taker fees included) and settled on Kalshi's official result.
+  Strategies with a fixed contract size are shown against a nominal $100 so every row compares the same way.
+  Ranked by P&amp;L, re-sorted on every update. Page refreshes every minute; data updates about every 5 minutes.
+</div>
+<script>
+const DATA = "https://raw.githubusercontent.com/JRobby94/kalshi-dryrun-dashboard/data/stats.json";
+const DEF = {
+  "N_fav90_last5_hold": "BTC 15-minute market. With 3–5 minutes left, buy whichever side (Yes or No) is the favourite at 90–97¢ and hold to settlement. Fixed 4 contracts.",
+  "N100": "Same rules as N (favourite at 90–97¢, 3–5 min left, hold), on its own $100 wallet risking 10% of the wallet per trade.",
+  "N95_100": "Favourite at 90–95¢ with 1–5 minutes left, hold to settlement. $100 wallet, 10% per trade.",
+  "N_dip50": "N100 rules, plus one extra buy (another 10% of the wallet) if the favourite dips to 50¢ or less with at least 1 minute left.",
+  "N10_dip": "N rules at a fixed 10 contracts, plus 10 more if the favourite dips to 50¢ or less. After a loss, the next 5 trades use half size.",
+  "T_fav75_early_hold": "BTC 15-minute market. With 5–14 minutes left, buy the favourite at 75–90¢ and hold to settlement. Fixed 4 contracts.",
+  "U_fav75_early_ins": "T's entry, plus 'insurance': if both sides together can later be bought for 80¢ or less, buy the other side too and lock in a profit.",
+  "N": "Same as BTC's N (favourite at 90–97¢, 3–5 min left, hold) on ETH, SOL, XRP, gold, silver, WTI oil, EUR/USD and USD/JPY 15-minute markets. Fixed 4 contracts.",
+  "N95": "Favourite at 90–95¢ with 1–5 minutes left on the alt-coin, commodity and FX 15-minute markets. Fixed 4 contracts.",
+  "N95W": "N95 rules on the alt/commodity/FX markets, sharing one $100 wallet at 10% per trade.",
+  "N_dip": "Alt/commodity/FX N at a fixed 10 contracts, plus 10 more if the favourite dips to 50¢ or less with at least 1 minute left.",
+  "H1_fav_lock_model": "BTC hourly price ladder. With 5–15 minutes left, buy the favourite at 70–85¢ when our model agrees; buy the other side as insurance if both together cost 80¢ or less.",
+  "H2_fav_lock_any": "Same as H1 without the model check: favourite at 70–85¢, 5–15 min left, insure when both sides cost 80¢ or less.",
+  "H6_fav_hold": "BTC hourly price ladder. With 15–30 minutes left, buy the favourite at 70–85¢ and hold to settlement.",
+  "B1_band300_70_80": "BTC hourly. Bet BTC finishes inside a $300 range around the current price (Yes on the strike below + No on the strike above) when the pair costs 70–80¢ with 5–15 minutes left.",
+  "B2_band300_85_95": "Same $300 range bet when the pair costs 85–95¢ with 10–20 minutes left."
+};
+const money = v => (v < 0 ? "-$" : "$") + Math.abs(v).toFixed(2);
+const sgn = v => (v >= 0 ? "+" : "") + v.toFixed(2);
+function hrs(h){ if(h==null) return "-"; const m=Math.floor(h*60), d=Math.floor(m/1440), r=m%1440;
+  return (d?d+"d ":"")+Math.floor(r/60)+"h "+String(r%60).padStart(2,"0")+"m"; }
+let open = new Set();
+function render(j){
+  const rows = (j.rows||[]).slice().sort((a,b)=>b.pnl-a.pnl);
+  const tb = document.getElementById("rows"); tb.innerHTML = "";
+  rows.forEach((r,i)=>{
+    const cls = r.pnl>0?"up":r.pnl<0?"dn":"";
+    const key = r.market+"|"+r.name;
+    const tr = document.createElement("tr");
+    const start = r.start!=null ? r.start : 100, cur = r.cur!=null ? r.cur : start + r.pnl, roi = r.roi!=null ? r.roi : 100*r.pnl/start;
+    tr.innerHTML = `<td>${i+1}</td><td><span class="name">${r.name}</span><br><small>${r.market||""}</small></td>
+      <td>${hrs(r.hrs)}</td><td>${money(start)}${r.fixed?'<br><small>fixed size</small>':''}</td>
+      <td class="${cls}"><b>${sgn(r.pnl)}</b></td><td>${money(cur)}<br><small class="${cls}">${sgn(roi)}%</small></td>
+      <td>${r.n}${r.open?` <small>(+${r.open} open)</small>`:""}</td><td>${r.wr!=null?r.wr.toFixed(1)+"%":"-"}</td>`;
+    tr.querySelector(".name").onclick = ()=>{ open.has(key)?open.delete(key):open.add(key); render(j); };
+    tb.appendChild(tr);
+    if(open.has(key)){
+      const d = document.createElement("tr"); d.className="def";
+      d.innerHTML = `<td></td><td colspan="7">${DEF[r.name]||"No description yet."}</td>`;
+      tb.appendChild(d);
+    }
+  });
+  const t = new Date(j.updated_utc), age = (Date.now()-t)/60000;
+  document.getElementById("upd").innerHTML = `Data as of ${t.toLocaleString()}` +
+    (age>20?` <span class="stale">(no update for ${Math.round(age)} min)</span>`:"");
+}
+let last=null;
+async function load(){
+  try{ const r = await fetch(DATA+"?t="+Date.now(),{cache:"no-store"}); last = await r.json(); render(last); }
+  catch(e){ document.getElementById("upd").textContent = "Could not load data yet."; }
+}
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>
