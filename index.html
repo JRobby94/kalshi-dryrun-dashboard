@@ -107,6 +107,10 @@ input[type=range]{width:100%}
 .asif{background:linear-gradient(90deg,rgba(124,92,255,.16),rgba(34,211,238,.06));border:1px solid rgba(124,92,255,.35);border-radius:12px;
   padding:10px 14px;margin-bottom:10px;font-size:.9rem;font-style:italic;color:#e6edf7}
 .asif .sm{font-style:normal;margin-top:4px}.mono{font-family:'JetBrains Mono',monospace;color:#fff}
+.sizebar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:flex;gap:6px}.sizebar .sm{flex:1;min-width:240px;line-height:1.45}
+.sizebar .sm b{color:#e6edf7}
+.viewtag{display:inline-block;font-size:.66rem;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.18);color:#fbbf24;margin-left:8px;vertical-align:2px}
 .toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:50}
 .toast{background:#111a2e;border:1px solid var(--line);border-left:4px solid var(--up);border-radius:12px;padding:10px 14px;font-size:.84rem;
   box-shadow:0 10px 30px rgba(0,0,0,.4);animation:in .3s ease-out}
@@ -131,7 +135,11 @@ footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
   <div class="card kpi"><div class="l">Overall win rate</div><div class="v" id="k4">–</div><div class="s" id="k4s"></div></div>
 </div>
 
-<h2>Leaderboard <small>tap a strategy for its rules and breakdown</small></h2>
+<h2>Leaderboard <small>tap a strategy for its rules and breakdown</small><span class="viewtag" id="vt" style="display:none">same-size view</span></h2>
+<div class="sizebar">
+  <div class="seg"><div class="tab on" data-z="0">Actual size</div><div class="tab" data-z="1">Same size (10 contracts)</div></div>
+  <div class="sm" id="sizeNote"></div>
+</div>
 <div class="tabs" id="tabs"></div>
 <div class="card board" id="board"></div>
 
@@ -191,6 +199,27 @@ footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
 <div class="toasts" id="toasts"></div>
 <script>
 const BASE="https://raw.githubusercontent.com/JRobby94/kalshi-dryrun-dashboard/data/";
+const fee=(p,c)=>Math.ceil(+(0.07*p*(1-p)*c*100).toFixed(6))/100;
+// strategies with a second leg (insurance / band pair / dip add): scale their per-contract result instead of re-pricing
+const MULTILEG=new Set(["U_fav75_early_ins","H1_fav_lock_model","H2_fav_lock_any","B1_band300_70_80","B2_band300_85_95","N_dip50","N10_dip","N_dip"]);
+let same=false,BASE_S=null,BASE_T=[];
+const NOTE={0:"<b>Actual size:</b> what each bot really traded. Fixed-size strategies buy 4 contracts (about $3–4 a trade), while the $100-wallet ones risk 10% (about $10 a trade), so dollar totals aren't directly comparable.",
+            1:"<b>Same size:</b> every past trade is re-sized to 10 contracts (about $9–10 a trade) and re-priced with Kalshi's fees at that size, so strategies are compared on their rules, not on how much they bet. Win rates and trade counts don't change. These are not the bots' real dollar results."};
+function scaleTrade(t){
+  if(!t.c)return t;
+  const p=MULTILEG.has(t.s)?t.p*10/t.c:10*((t.p>0?1:0)-t.e)-fee(t.e,10);
+  return {...t,p:+p.toFixed(4),c:10};
+}
+function applyView(){
+  if(!BASE_S)return;
+  S=JSON.parse(JSON.stringify(BASE_S));
+  if(!same){T=BASE_T;}
+  else{T=BASE_T.map(scaleTrade);
+    (S.rows||[]).forEach(r=>{const x=T.filter(t=>t.m===r.market&&t.s===r.name);r.pnl=x.reduce((a,t)=>a+t.p,0);r.start=100;delete r.cur;delete r.roi;});}
+  $("sizeNote").innerHTML=NOTE[same?1:0]; $("vt").style.display=same?"":"none";
+  document.querySelectorAll(".seg .tab").forEach(x=>x.classList.toggle("on",(x.dataset.z==="1")===same));
+}
+document.querySelectorAll(".seg .tab").forEach(x=>x.onclick=()=>{same=x.dataset.z==="1";applyView();renderTop();renderChart();renderFeed();});
 const DROPPED=new Set(["WTI","SILVER","USDJPY"]);
 const WALLET=new Set(["N100","N95_100","N_dip50","N10_dip","N95W"]);
 const DEF={
@@ -438,6 +467,7 @@ async function load(){
   (S.rows||[]).forEach(r=>{const g=gone.filter(t=>t.m===r.market&&t.s===r.name); if(!g.length)return;
     const w0=Math.round((r.wr||0)*r.n/100), gp=g.reduce((a,t)=>a+t.p,0), gw=g.filter(t=>t.p>0).length;
     r.pnl-=gp; r.n-=g.length; r.wr=r.n?100*(w0-gw)/r.n:null; delete r.cur; delete r.roi;});
+  BASE_S=S; BASE_T=T; applyView();
   try{P=await get("prices.json");}catch(e){}
   renderTop();renderStrip();renderChart();renderFeed();renderHeat();checkNew();
   const first=!$("picks").children.length; if(first)renderPicks(); runSim();
