@@ -7,6 +7,7 @@
 <title>Kalshi Dry-Run Scoreboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root{--bg:#070b14;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.08);--txt:#e6edf7;--dim:#8a97ad;
   --up:#22e39a;--dn:#ff5c7a;--acc:#7c5cff;--acc2:#22d3ee}
@@ -14,76 +15,146 @@
 body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--txt);background:var(--bg);min-height:100vh;
   background-image:radial-gradient(900px 500px at 10% -10%,rgba(124,92,255,.25),transparent 60%),
                    radial-gradient(800px 500px at 100% 0%,rgba(34,211,238,.18),transparent 60%)}
-.wrap{max-width:1100px;margin:0 auto;padding:28px 18px 40px}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.02em;
   background:linear-gradient(90deg,#fff,#b9a8ff 45%,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:1rem;margin:28px 0 10px;font-weight:700;letter-spacing:-.01em}
+h2 small{font-weight:400;color:var(--dim);font-size:.78rem;margin-left:8px}
 .tag{font-size:.78rem;color:var(--dim);margin-top:4px}
-.live{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--dim);background:var(--card);
+.pill{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--dim);background:var(--card);
   border:1px solid var(--line);padding:6px 12px;border-radius:999px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--up);box-shadow:0 0 0 0 rgba(34,227,154,.7);animation:pulse 2s infinite}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--up);animation:pulse 2s infinite}
 .dot.stale{background:#f59e0b;animation:none}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,227,154,.6)}70%{box-shadow:0 0 0 10px rgba(34,227,154,0)}100%{box-shadow:0 0 0 0 rgba(34,227,154,0)}}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 18px}
+.strip{display:flex;gap:10px;overflow-x:auto;margin-top:18px;padding-bottom:4px}
+.tick{flex:0 0 auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:120px}
+.tick .s{font-size:.7rem;color:var(--dim);letter-spacing:.06em}
+.tick .p{font-family:'JetBrains Mono',monospace;font-weight:700;margin-top:2px}
+.tick .c{font-family:'JetBrains Mono',monospace;font-size:.72rem;margin-top:2px}
+.cd{background:linear-gradient(135deg,rgba(124,92,255,.25),rgba(34,211,238,.12));border-color:rgba(124,92,255,.4)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0 4px}
 @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(8px)}
+.kpi{padding:14px 16px}
 .kpi .l{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
 .kpi .v{font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;margin-top:6px}
 .kpi .s{font-size:.75rem;color:var(--dim);margin-top:2px}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.tab{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--dim);padding:7px 14px;border-radius:999px;
-  font-size:.82rem;font-weight:500;transition:.15s}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tab{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--dim);padding:7px 14px;border-radius:999px;font-size:.82rem;font-weight:500}
 .tab:hover{color:var(--txt)} .tab.on{color:#fff;background:linear-gradient(90deg,var(--acc),#5b8cff);border-color:transparent}
-.board{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
-.row{display:grid;grid-template-columns:46px 1.7fr .9fr 1.2fr .8fr .8fr;align-items:center;gap:10px;padding:13px 16px;
-  border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
+.board{overflow:hidden}
+.row{display:grid;grid-template-columns:40px 1.8fr .8fr 1.2fr .8fr .75fr .8fr .8fr;align-items:center;gap:8px;padding:12px 14px;
+  border-bottom:1px solid var(--line);cursor:pointer}
 .row:hover{background:rgba(255,255,255,.03)}
-.head{cursor:default;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);background:rgba(255,255,255,.02)}
-.head:hover{background:rgba(255,255,255,.02)}
+.head{cursor:default;font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);background:rgba(255,255,255,.02)}
 .rank{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--dim);text-align:center}
-.medal{font-size:1.2rem}
 .nm{font-weight:700} .mk{font-size:.72rem;color:var(--dim);margin-top:2px}
-.chip{display:inline-block;font-size:.65rem;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:2px;
-  background:rgba(124,92,255,.18);color:#c4b5fd}
+.chip{display:inline-block;font-size:.63rem;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:2px;background:rgba(124,92,255,.18);color:#c4b5fd}
 .num{font-family:'JetBrains Mono',monospace;text-align:right}
 .up{color:var(--up)} .dn{color:var(--dn)}
 .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:6px;position:relative;overflow:hidden}
 .bar i{position:absolute;top:0;bottom:0;border-radius:99px}
 .sm{font-size:.72rem;color:var(--dim)}
-.def{padding:12px 16px 14px 72px;background:linear-gradient(90deg,rgba(124,92,255,.12),transparent);
-  border-bottom:1px solid var(--line);font-size:.88rem;color:#cdd6e6;line-height:1.5}
+.def{padding:12px 16px 14px 62px;background:linear-gradient(90deg,rgba(124,92,255,.12),transparent);border-bottom:1px solid var(--line);font-size:.88rem;color:#cdd6e6;line-height:1.5}
 .def b{color:#fff}
-.hidec{display:block} @media(max-width:700px){.row{grid-template-columns:34px 1.6fr 1.1fr .9fr}.hidec{display:none}}
-footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:16px}
-.empty{padding:30px;text-align:center;color:var(--dim)}
+.mini{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.mini span{font-size:.72rem;background:rgba(255,255,255,.05);border:1px solid var(--line);padding:3px 8px;border-radius:8px}
+@media(max-width:760px){.row{grid-template-columns:30px 1.7fr 1fr 1.1fr}.hidec{display:none}}
+.chartbox{padding:14px;height:340px}
+.grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.feed{max-height:420px;overflow:auto}
+.tr{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:.84rem;align-items:center}
+.tr .when{font-family:'JetBrains Mono',monospace;font-size:.74rem;color:var(--dim)}
+.badge{display:inline-block;width:20px;height:20px;border-radius:6px;text-align:center;line-height:20px;font-size:.7rem;font-weight:700;margin-right:6px}
+.bw{background:rgba(34,227,154,.18);color:var(--up)} .bl{background:rgba(255,92,122,.18);color:var(--dn)}
+.heat{overflow-x:auto;padding:10px}
+.heat table{border-collapse:separate;border-spacing:2px;font-size:.68rem}
+.heat td{width:26px;height:24px;text-align:center;border-radius:4px;font-family:'JetBrains Mono',monospace}
+.heat th{font-weight:500;color:var(--dim);padding:2px 4px;white-space:nowrap;text-align:right}
+.sim{padding:16px}
+.simgrid{display:grid;grid-template-columns:300px 1fr;gap:16px}
+@media(max-width:900px){.simgrid{grid-template-columns:1fr}}
+label{font-size:.8rem;color:var(--dim)}
+input[type=number],select{width:100%;background:#0d1424;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 10px;font:inherit;margin-top:4px}
+input[type=range]{width:100%}
+.picks{max-height:300px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:6px}
+.pick{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;font-size:.84rem;cursor:pointer}
+.pick:hover{background:rgba(255,255,255,.04)} .pick .sm{margin-left:auto}
+.btn{cursor:pointer;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;color:#fff;background:linear-gradient(90deg,var(--acc),#5b8cff)}
+.btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--dim);font-weight:500}
+.res{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:10px}
+@media(max-width:760px){.res{grid-template-columns:repeat(2,1fr)}}
+.res div{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px}
+.res .v{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:1.05rem;margin-top:4px}
+.toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast{background:#111a2e;border:1px solid var(--line);border-left:4px solid var(--up);border-radius:12px;padding:10px 14px;font-size:.84rem;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);animation:in .3s ease-out}
+.toast.l{border-left-color:var(--dn)}
+@keyframes in{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
 </style>
 </head>
 <body><div class="wrap">
 <header>
   <div><h1>Kalshi Dry-Run Scoreboard</h1>
   <div class="tag">Paper-trading prediction-market strategies on live Kalshi order books</div></div>
-  <div class="live"><span class="dot" id="dot"></span><span id="upd">connecting…</span></div>
+  <div class="pill"><span class="dot" id="dot"></span><span id="upd">connecting…</span></div>
 </header>
 
+<div class="strip" id="strip"></div>
+
 <div class="kpis">
-  <div class="kpi"><div class="l">Combined P&amp;L</div><div class="v" id="k1">–</div><div class="s" id="k1s"></div></div>
-  <div class="kpi"><div class="l">Leader</div><div class="v" id="k2" style="font-size:1.1rem">–</div><div class="s" id="k2s"></div></div>
-  <div class="kpi"><div class="l">Trades settled</div><div class="v" id="k3">–</div><div class="s" id="k3s"></div></div>
-  <div class="kpi"><div class="l">Overall win rate</div><div class="v" id="k4">–</div><div class="s" id="k4s"></div></div>
+  <div class="card kpi"><div class="l">Combined P&amp;L</div><div class="v" id="k1">–</div><div class="s" id="k1s"></div></div>
+  <div class="card kpi"><div class="l">Leader</div><div class="v" id="k2" style="font-size:1.1rem">–</div><div class="s" id="k2s"></div></div>
+  <div class="card kpi"><div class="l">Last 24 hours</div><div class="v" id="k3">–</div><div class="s" id="k3s"></div></div>
+  <div class="card kpi"><div class="l">Overall win rate</div><div class="v" id="k4">–</div><div class="s" id="k4s"></div></div>
 </div>
 
+<h2>Leaderboard <small>tap a strategy for its rules and breakdown</small></h2>
 <div class="tabs" id="tabs"></div>
-<div class="board" id="board"></div>
+<div class="card board" id="board"></div>
+
+<h2>P&amp;L over time <small>tap names in the legend to show or hide</small></h2>
+<div class="card chartbox"><canvas id="pnlChart"></canvas></div>
+
+<div class="grid2">
+  <div><h2>Recent trades</h2><div class="card feed" id="feed"></div></div>
+  <div><h2>Win rate by hour <small>Central time, darker = more trades</small></h2><div class="card heat" id="heat"></div></div>
+</div>
+
+<h2>Wallet simulator <small>replay real dry-run trades with your own wallet and a mix of strategies</small></h2>
+<div class="card sim"><div class="simgrid">
+  <div>
+    <label>Starting wallet ($)</label><input type="number" id="simW" value="100" min="1" step="10">
+    <div style="margin-top:12px"><label>Sizing</label>
+      <select id="simMode"><option value="risk">% of wallet per trade (compounding)</option><option value="fixed">Fixed contracts per trade</option></select></div>
+    <div style="margin-top:12px" id="riskBox"><label>Risk per trade: <b id="simRv">10</b>%</label><input type="range" id="simR" min="1" max="30" value="10"></div>
+    <div style="margin-top:12px;display:none" id="fixBox"><label>Contracts per trade</label><input type="number" id="simC" value="10" min="1"></div>
+    <div style="margin-top:12px"><label><input type="checkbox" id="simDup" checked> Skip a trade if another picked strategy already holds that contract</label></div>
+    <div style="margin-top:12px"><label>Strategies</label>
+      <div style="display:flex;gap:6px;margin-top:4px"><button class="btn ghost" id="pTop">Top 3</button><button class="btn ghost" id="pAll">All</button><button class="btn ghost" id="pNone">None</button></div>
+      <div class="picks" id="picks"></div></div>
+  </div>
+  <div>
+    <div class="res" id="simRes"></div>
+    <div style="height:300px"><canvas id="simChart"></canvas></div>
+    <div class="sm" style="margin-top:8px">Uses every settled dry-run trade of the picked strategies in time order, rescaled to your sizing
+      (profit per contract × your contracts). Each strategy alone is drawn faintly for comparison. Past results, small sample.</div>
+  </div>
+</div></div>
 
 <footer>
   Paper trading only: no real money, no real orders. Every trade is simulated against Kalshi's live order book
   (real asks, Kalshi taker fees included) and settled on Kalshi's official result. Fixed-size strategies are shown
-  against a nominal $100 wallet so every row compares the same way. Tap a strategy for its rules.
-  Data refreshes about every 5 minutes; this page checks every minute.
+  against a nominal $100 wallet. Prices: Coinbase (crypto) and Kraken stand-ins (gold via PAXG, FX).
+  Data updates every ~2–5 minutes; this page checks every minute.
 </footer>
 </div>
+<div class="toasts" id="toasts"></div>
 <script>
-const DATA="https://raw.githubusercontent.com/JRobby94/kalshi-dryrun-dashboard/data/stats.json";
+const BASE="https://raw.githubusercontent.com/JRobby94/kalshi-dryrun-dashboard/data/";
 const WALLET=new Set(["N100","N95_100","N_dip50","N10_dip","N95W"]);
 const DEF={
  "N_fav90_last5_hold":"<b>BTC 15-min.</b> With 3–5 minutes left, buy whichever side is the favourite at 90–97¢ and hold to settlement. Fixed 4 contracts.",
@@ -103,60 +174,174 @@ const DEF={
  "B1_band300_70_80":"<b>BTC hourly ladder.</b> Bet BTC finishes inside a $300 range around the current price (Yes on the strike below + No on the strike above) when the pair costs 70–80¢ with 5–15 minutes left.",
  "B2_band300_85_95":"<b>BTC hourly ladder.</b> Same $300 range bet when the pair costs 85–95¢ with 10–20 minutes left."
 };
+const PAL=["#7c5cff","#22d3ee","#22e39a","#f59e0b","#ff5c7a","#a3e635","#e879f9","#60a5fa","#fb923c","#2dd4bf","#f472b6","#facc15","#94a3b8","#c084fc","#4ade80","#38bdf8"];
 const $=id=>document.getElementById(id);
 const money=v=>(v<0?"-$":"$")+Math.abs(v).toFixed(2);
 const sgn=(v,d=2)=>(v>=0?"+":"")+v.toFixed(d);
 const cls=v=>v>0?"up":v<0?"dn":"";
-function hrs(h){if(h==null)return"–";const m=Math.floor(h*60),d=Math.floor(m/1440),r=m%1440;
-  return(d?d+"d ":"")+Math.floor(r/60)+"h "+String(r%60).padStart(2,"0")+"m";}
-let DATAJ=null, tab="All", open=new Set();
+const ct=d=>new Date(d).toLocaleString("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit"});
+function hrs(h){if(h==null)return"–";const m=Math.floor(h*60),d=Math.floor(m/1440),r=m%1440;return(d?d+"d ":"")+Math.floor(r/60)+"h "+String(r%60).padStart(2,"0")+"m";}
+const key=(m,s)=>m+"|"+s;
+let S=null,T=[],P=null,tab="All",open=new Set(),seen=null,colors={},pnlChart=null,simChart=null,picked=null;
+
 function norm(r){const start=r.start!=null?r.start:100;
-  return {...r,start,cur:r.cur!=null?r.cur:start+r.pnl,roi:r.roi!=null?r.roi:100*r.pnl/start,
-          fixed:r.fixed!=null?r.fixed:!WALLET.has(r.name),wins:r.wr!=null?Math.round(r.wr*r.n/100):0};}
-function render(){
-  if(!DATAJ)return;
-  const all=(DATAJ.rows||[]).map(norm);
-  // KPIs
-  const tot=all.reduce((a,r)=>a+r.pnl,0), n=all.reduce((a,r)=>a+r.n,0), w=all.reduce((a,r)=>a+r.wins,0);
-  const best=all.slice().sort((a,b)=>b.pnl-a.pnl)[0], pos=all.filter(r=>r.pnl>0).length;
-  $("k1").innerHTML=`<span class="${cls(tot)}">${sgn(tot)}</span>`; $("k1s").textContent=`${pos} of ${all.length} strategies profitable`;
-  $("k2").textContent=best?best.name:"–"; $("k2s").innerHTML=best?`<span class="up">${sgn(best.roi,1)}%</span> · ${best.market}`:"";
-  $("k3").textContent=n.toLocaleString(); $("k3s").textContent=`${all.reduce((a,r)=>a+(r.open||0),0)} open right now`;
-  $("k4").textContent=n?(100*w/n).toFixed(1)+"%":"–"; $("k4s").textContent=`${w.toLocaleString()} wins`;
-  // tabs
+  return {...r,start,cur:r.cur!=null?r.cur:start+r.pnl,roi:r.roi!=null?r.roi:100*r.pnl/start,fixed:r.fixed!=null?r.fixed:!WALLET.has(r.name)};}
+function statsFor(m,s){
+  const tr=T.filter(t=>t.m===m&&t.s===s), now=Date.now();
+  let cum=0,peak=0,dd=0,streak=0,lstreak=0,cl=0;
+  tr.forEach(t=>{cum+=t.p;peak=Math.max(peak,cum);dd=Math.max(dd,peak-cum);
+    if(t.p>0){cl=0}else{cl++;lstreak=Math.max(lstreak,cl)}});
+  for(let i=tr.length-1;i>=0;i--){const w=tr[i].p>0; if(i===tr.length-1){streak=w?1:-1}else if((streak>0)===w){streak+=w?1:-1}else break;}
+  const d24=tr.filter(t=>now-new Date(t.t)<864e5);
+  const by={};tr.forEach(t=>{(by[t.u]=by[t.u]||{n:0,w:0,p:0});by[t.u].n++;if(t.p>0)by[t.u].w++;by[t.u].p+=t.p;});
+  return {tr,dd,streak,lstreak,p24:d24.reduce((a,t)=>a+t.p,0),n24:d24.length,by};
+}
+function renderTop(){
+  if(!S)return;
+  const all=(S.rows||[]).map(norm);
+  all.forEach((r,i)=>{const k=key(r.market,r.name); if(!colors[k])colors[k]=PAL[Object.keys(colors).length%PAL.length];});
+  const tot=all.reduce((a,r)=>a+r.pnl,0),n=all.reduce((a,r)=>a+r.n,0),w=all.reduce((a,r)=>a+Math.round((r.wr||0)*r.n/100),0);
+  const best=all.slice().sort((a,b)=>b.pnl-a.pnl)[0],pos=all.filter(r=>r.pnl>0).length;
+  const now=Date.now(),d24=T.filter(t=>now-new Date(t.t)<864e5),p24=d24.reduce((a,t)=>a+t.p,0);
+  $("k1").innerHTML=`<span class="${cls(tot)}">${sgn(tot)}</span>`;$("k1s").textContent=`${pos} of ${all.length} strategies profitable`;
+  $("k2").textContent=best?best.name:"–";$("k2s").innerHTML=best?`<span class="up">${sgn(best.roi,1)}%</span> · ${best.market}`:"";
+  $("k3").innerHTML=`<span class="${cls(p24)}">${sgn(p24)}</span>`;$("k3s").textContent=`${d24.length} trades · ${d24.length?(100*d24.filter(t=>t.p>0).length/d24.length).toFixed(1):"–"}% won`;
+  $("k4").textContent=n?(100*w/n).toFixed(1)+"%":"–";$("k4s").textContent=`${w.toLocaleString()} wins of ${n.toLocaleString()} trades`;
   const mkts=["All",...new Set(all.map(r=>r.market))];
   $("tabs").innerHTML=mkts.map(m=>`<div class="tab ${m===tab?"on":""}" data-m="${m}">${m}</div>`).join("");
-  document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{tab=t.dataset.m;render();});
-  // board
+  document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{tab=t.dataset.m;renderTop();});
   const rows=all.filter(r=>tab==="All"||r.market===tab).sort((a,b)=>b.pnl-a.pnl);
   const maxR=Math.max(1,...rows.map(r=>Math.abs(r.roi)));
-  let h=`<div class="row head"><div>#</div><div>Strategy</div><div class="num">P&amp;L</div>
-    <div class="num">Wallet / ROI</div><div class="num hidec">Trades</div><div class="num hidec">Win rate</div></div>`;
+  let h=`<div class="row head"><div>#</div><div>Strategy</div><div class="num">P&amp;L</div><div class="num">Wallet / ROI</div>
+    <div class="num hidec">24h</div><div class="num hidec">Streak</div><div class="num hidec">Max drop</div><div class="num hidec">Win rate</div></div>`;
   rows.forEach((r,i)=>{
-    const key=r.market+"|"+r.name, medal=["🥇","🥈","🥉"][i];
-    const pct=Math.abs(r.roi)/maxR*50, bar=r.roi>=0?`left:50%;width:${pct}%;background:linear-gradient(90deg,#16a37466,var(--up))`
-                                           :`right:50%;width:${pct}%;background:linear-gradient(270deg,#b9284566,var(--dn))`;
-    h+=`<div class="row" data-k="${key}">
-      <div class="rank">${medal?`<span class="medal">${medal}</span>`:i+1}</div>
-      <div><div class="nm">${r.name}${r.fixed?'<span class="chip">fixed size</span>':''}</div>
-        <div class="mk">${r.market} · ${hrs(r.hrs)} logged · start ${money(r.start)}</div></div>
+    const k=key(r.market,r.name),st=statsFor(r.market,r.name),medal=["🥇","🥈","🥉"][i];
+    const pct=Math.abs(r.roi)/maxR*50,bar=r.roi>=0?`left:50%;width:${pct}%;background:linear-gradient(90deg,#16a37466,var(--up))`:`right:50%;width:${pct}%;background:linear-gradient(270deg,#b9284566,var(--dn))`;
+    const sk=st.streak>0?`<span class="up">W${st.streak}</span>`:st.streak<0?`<span class="dn">L${-st.streak}</span>`:"–";
+    h+=`<div class="row" data-k="${k}"><div class="rank">${medal?`<span style="font-size:1.15rem">${medal}</span>`:i+1}</div>
+      <div><div class="nm"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${colors[k]};margin-right:6px"></span>${r.name}${r.fixed?'<span class="chip">fixed size</span>':''}</div>
+        <div class="mk">${r.market} · ${hrs(r.hrs)} logged · ${r.n} trades${r.open?` · ${r.open} open`:""}</div></div>
       <div class="num ${cls(r.pnl)}" style="font-weight:700">${sgn(r.pnl)}</div>
-      <div class="num">${money(r.cur)} <span class="sm ${cls(r.roi)}">${sgn(r.roi,1)}%</span>
-        <div class="bar"><i style="${bar}"></i></div></div>
-      <div class="num hidec">${r.n}${r.open?` <span class="sm">+${r.open}</span>`:""}</div>
+      <div class="num">${money(r.cur)} <span class="sm ${cls(r.roi)}">${sgn(r.roi,1)}%</span><div class="bar"><i style="${bar}"></i></div></div>
+      <div class="num hidec ${cls(st.p24)}">${st.n24?sgn(st.p24):"–"}</div>
+      <div class="num hidec">${sk}</div>
+      <div class="num hidec dn">${st.dd>0?"-"+st.dd.toFixed(2):"–"}</div>
       <div class="num hidec">${r.wr!=null?r.wr.toFixed(1)+"%":"–"}</div></div>`;
-    if(open.has(key)) h+=`<div class="def">${DEF[r.name]||"No description yet."}
-      <div class="sm" style="margin-top:6px">${r.n} trades · ${r.wr!=null?r.wr.toFixed(1)+"% win rate":""} · ${hrs(r.hrs)} logged</div></div>`;
+    if(open.has(k)){
+      const by=Object.entries(st.by).sort((a,b)=>b[1].p-a[1].p);
+      h+=`<div class="def">${DEF[r.name]||"No description yet."}
+        <div class="mini"><span>Longest losing run: ${st.lstreak}</span><span>Biggest drop from peak: ${money(st.dd)}</span><span>Last 24h: ${sgn(st.p24)} on ${st.n24} trades</span></div>
+        ${by.length>1?`<div class="mini">${by.map(([u,b])=>`<span>${u}: <b class="${cls(b.p)}">${sgn(b.p)}</b> · ${b.w}/${b.n}</span>`).join("")}</div>`:""}</div>`;
+    }
   });
-  if(!rows.length) h+=`<div class="empty">No strategies in this market yet.</div>`;
   $("board").innerHTML=h;
-  document.querySelectorAll(".row[data-k]").forEach(el=>el.onclick=()=>{const k=el.dataset.k;open.has(k)?open.delete(k):open.add(k);render();});
-  const t=new Date(DATAJ.updated_utc), age=(Date.now()-t)/60000;
-  $("upd").textContent=age>20?`no update for ${Math.round(age)} min`:`Live · updated ${t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}`;
+  document.querySelectorAll(".row[data-k]").forEach(el=>el.onclick=()=>{const k=el.dataset.k;open.has(k)?open.delete(k):open.add(k);renderTop();});
+  const t=new Date(S.updated_utc),age=(Date.now()-t)/60000;
+  $("upd").textContent=age>20?`no update for ${Math.round(age)} min`:`Live · updated ${ct(t)} CT`;
   $("dot").className="dot"+(age>20?" stale":"");
 }
-async function load(){try{const r=await fetch(DATA+"?t="+Date.now(),{cache:"no-store"});DATAJ=await r.json();render();}
-  catch(e){$("upd").textContent="Could not load data";$("dot").className="dot stale";}}
-load(); setInterval(load,60000); setInterval(render,30000);
+function renderStrip(){
+  const now=new Date(),nx=new Date(now);nx.setSeconds(0,0);nx.setMinutes(Math.floor(now.getMinutes()/15)*15+15);
+  const sec=Math.max(0,Math.round((nx-now)/1000)),openN=(S&&S.rows||[]).reduce((a,r)=>a+(r.open||0),0);
+  let h=`<div class="tick cd"><div class="s">NEXT SETTLEMENT</div><div class="p">${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}</div><div class="c sm">${openN} open position${openN===1?"":"s"}</div></div>`;
+  const order=["BTC","ETH","SOL","XRP","GOLD","EURUSD","USDJPY","SILVER","WTI"];
+  if(P&&P.prices){order.filter(s=>P.prices[s]).forEach(s=>{const x=P.prices[s],dp=x.px<10?4:x.px<1000?2:0;
+    const c1=x.c1m,c15=x.c15m;h+=`<div class="tick"><div class="s">${s}</div><div class="p">${x.px.toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})}</div>
+      <div class="c"><span class="${cls(c1||0)}">${c1!=null?sgn(c1*100,2)+"%":"–"}</span> <span class="sm">1m</span> <span class="${cls(c15||0)}">${c15!=null?sgn(c15*100,2)+"%":"–"}</span> <span class="sm">15m</span></div></div>`;});}
+  $("strip").innerHTML=h;
+}
+function renderChart(){
+  if(!window.Chart||!S)return;
+  const ds=(S.rows||[]).map(norm).sort((a,b)=>b.pnl-a.pnl).map((r,i)=>{const k=key(r.market,r.name);let c=0;
+    const pts=T.filter(t=>t.m===r.market&&t.s===r.name).map(t=>({x:new Date(t.t).getTime(),y:+(c+=t.p).toFixed(2)}));
+    return {label:r.name+(r.market.startsWith("Alts")?" (alts)":r.market.includes("hourly")?" (hourly)":""),data:pts,borderColor:colors[k],backgroundColor:colors[k],
+      borderWidth:2,pointRadius:0,tension:.15,hidden:i>=6};});
+  const opts={responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"nearest",intersect:false},
+    scales:{x:{type:"linear",ticks:{color:"#8a97ad",maxTicksLimit:8,callback:v=>new Date(v).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric"})},grid:{color:"rgba(255,255,255,.05)"}},
+      y:{ticks:{color:"#8a97ad",callback:v=>"$"+v},grid:{color:"rgba(255,255,255,.05)"}}},
+    plugins:{legend:{labels:{color:"#cbd5e1",boxWidth:10,font:{size:11}}},tooltip:{callbacks:{title:i=>new Date(i[0].parsed.x).toLocaleString("en-US",{timeZone:"America/Chicago"}),label:i=>`${i.dataset.label}: $${i.parsed.y}`}}}};
+  if(pnlChart){const hid={};pnlChart.data.datasets.forEach((d,i)=>hid[d.label]=!pnlChart.isDatasetVisible(i));
+    ds.forEach(d=>{if(d.label in hid)d.hidden=hid[d.label];});pnlChart.data.datasets=ds;pnlChart.update();}
+  else pnlChart=new Chart($("pnlChart"),{type:"line",data:{datasets:ds},options:opts});
+}
+function renderFeed(){
+  const last=T.slice(-25).reverse();
+  $("feed").innerHTML=last.map(t=>`<div class="tr"><div class="when">${ct(t.t)}</div>
+    <div><span class="badge ${t.p>0?"bw":"bl"}">${t.p>0?"W":"L"}</span><b>${t.s}</b> <span class="sm">${t.u} · ${t.side||""} ${t.c} @ ${Math.round(t.e*100)}¢</span></div>
+    <div class="num ${cls(t.p)}">${sgn(t.p)}</div></div>`).join("")||`<div class="tr">No trades yet.</div>`;
+}
+function renderHeat(){
+  const rows=(S&&S.rows||[]).map(norm).sort((a,b)=>b.pnl-a.pnl);
+  const hr=t=>+new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",hour:"numeric",hour12:false})%24;
+  let h=`<table><tr><th></th>${[...Array(24).keys()].map(i=>`<th style="text-align:center">${i%3===0?(i%12||12)+(i<12?"a":"p"):""}</th>`).join("")}</tr>`;
+  rows.forEach(r=>{const g=Array.from({length:24},()=>({n:0,w:0}));
+    T.filter(t=>t.m===r.market&&t.s===r.name).forEach(t=>{const x=g[hr(t.t)];x.n++;if(t.p>0)x.w++;});
+    const mx=Math.max(1,...g.map(x=>x.n));
+    h+=`<tr><th>${r.name}${r.market.startsWith("Alts")?" ·alt":r.market.includes("hourly")?" ·hr":""}</th>${g.map(x=>{if(!x.n)return`<td style="background:rgba(255,255,255,.03)"></td>`;
+      const wr=x.w/x.n,a=.25+.75*x.n/mx,c=wr>=.95?`rgba(34,227,154,${a})`:wr>=.85?`rgba(250,204,21,${a})`:`rgba(255,92,122,${a})`;
+      return`<td style="background:${c}" title="${x.w}/${x.n} won">${Math.round(wr*100)}</td>`;}).join("")}</tr>`;});
+  $("heat").innerHTML=h+`</table><div class="sm" style="margin-top:6px">Cell = win % that hour · green ≥95% · yellow 85–95% · red &lt;85%</div>`;
+}
+function toast(t){const d=document.createElement("div");d.className="toast"+(t.p>0?"":" l");
+  d.innerHTML=`<b>${t.s}</b> ${t.p>0?"won":"lost"} <b class="${cls(t.p)}">${sgn(t.p)}</b> <span class="sm">${t.u} · ${ct(t.t)}</span>`;
+  $("toasts").appendChild(d);setTimeout(()=>d.remove(),9000);}
+function checkNew(){const ids=new Set(T.map(t=>t.t+t.s+t.k));
+  if(seen){T.filter(t=>!seen.has(t.t+t.s+t.k)).slice(-5).forEach(toast);} seen=ids;}
+// ---------- simulator ----------
+function renderPicks(){
+  const rows=(S&&S.rows||[]).map(norm).sort((a,b)=>b.pnl-a.pnl);
+  if(!picked)picked=new Set(rows.slice(0,3).map(r=>key(r.market,r.name)));
+  $("picks").innerHTML=rows.map(r=>{const k=key(r.market,r.name);
+    return`<label class="pick"><input type="checkbox" data-k="${k}" ${picked.has(k)?"checked":""}><span style="width:8px;height:8px;border-radius:2px;background:${colors[k]}"></span>${r.name}<span class="sm">${r.market.replace(" 15m","")}</span></label>`}).join("");
+  document.querySelectorAll("#picks input").forEach(c=>c.onchange=()=>{c.checked?picked.add(c.dataset.k):picked.delete(c.dataset.k);runSim();});
+}
+function simulate(keys,W,mode,risk,fixedC,dedupe){
+  const tr=T.filter(t=>keys.has(key(t.m,t.s))&&t.c>0).sort((a,b)=>(a.o||a.t)<(b.o||b.t)?-1:1);
+  const used=new Set();let w=W,peak=W,dd=0,n=0,wins=0;const pts=[{x:tr.length?new Date(tr[0].o||tr[0].t).getTime():Date.now(),y:W}];
+  // apply P&L at close time, size at open time
+  const events=[];
+  for(const t of tr){ if(dedupe&&t.k){if(used.has(t.k))continue;used.add(t.k);} events.push(t); }
+  const pend=[];events.forEach(t=>pend.push(t));
+  pend.sort((a,b)=>(a.t<b.t?-1:1));
+  for(const t of pend){ if(w<=0)break;
+    const c=mode==="fixed"?fixedC:Math.floor(w*risk/Math.max(.01,t.e)); if(c<1)continue;
+    const pnl=c*(t.p/t.c); w+=pnl; n++; if(pnl>0)wins++; peak=Math.max(peak,w); dd=Math.max(dd,(peak-w)/peak);
+    pts.push({x:new Date(t.t).getTime(),y:+w.toFixed(2)}); }
+  return {w,n,wins,dd,pts};
+}
+function runSim(){
+  if(!S)return;
+  const W=+$("simW").value||100,mode=$("simMode").value,risk=(+$("simR").value)/100,fc=+$("simC").value||1,dd=$("simDup").checked;
+  $("simRv").textContent=$("simR").value;$("riskBox").style.display=mode==="risk"?"":"none";$("fixBox").style.display=mode==="fixed"?"":"none";
+  const combo=simulate(picked,W,mode,risk,fc,dd);
+  const p=combo.w-W;
+  $("simRes").innerHTML=`<div><div class="sm">Ending wallet</div><div class="v ${cls(p)}">${money(combo.w)}</div></div>
+    <div><div class="sm">Profit</div><div class="v ${cls(p)}">${sgn(p)}</div></div><div><div class="sm">ROI</div><div class="v ${cls(p)}">${sgn(100*p/W,1)}%</div></div>
+    <div><div class="sm">Trades · win rate</div><div class="v">${combo.n} · ${combo.n?(100*combo.wins/combo.n).toFixed(1):"–"}%</div></div>
+    <div><div class="sm">Worst drop</div><div class="v dn">-${(100*combo.dd).toFixed(1)}%</div></div>`;
+  if(!window.Chart)return;
+  const ds=[{label:"Your combo",data:combo.pts,borderColor:"#ffffff",backgroundColor:"#ffffff",borderWidth:3,pointRadius:0,tension:.1}];
+  [...picked].forEach(k=>{const s=simulate(new Set([k]),W,mode,risk,fc,false);
+    ds.push({label:k.split("|")[1],data:s.pts,borderColor:(colors[k]||"#888")+"99",backgroundColor:colors[k],borderWidth:1.5,pointRadius:0,tension:.1});});
+  const opts={responsive:true,maintainAspectRatio:false,animation:false,
+    scales:{x:{type:"linear",ticks:{color:"#8a97ad",maxTicksLimit:6,callback:v=>new Date(v).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric"})},grid:{color:"rgba(255,255,255,.05)"}},
+      y:{ticks:{color:"#8a97ad",callback:v=>"$"+v},grid:{color:"rgba(255,255,255,.05)"}}},
+    plugins:{legend:{labels:{color:"#cbd5e1",boxWidth:10,font:{size:11}}}}};
+  if(simChart){simChart.data.datasets=ds;simChart.update();}else simChart=new Chart($("simChart"),{type:"line",data:{datasets:ds},options:opts});
+}
+["simW","simMode","simR","simC","simDup"].forEach(id=>$(id).addEventListener("input",runSim));
+$("pTop").onclick=()=>{picked=new Set((S.rows||[]).map(norm).sort((a,b)=>b.pnl-a.pnl).slice(0,3).map(r=>key(r.market,r.name)));renderPicks();runSim();};
+$("pAll").onclick=()=>{picked=new Set((S.rows||[]).map(r=>key(r.market,r.name)));renderPicks();runSim();};
+$("pNone").onclick=()=>{picked=new Set();renderPicks();runSim();};
+// ---------- load ----------
+async function get(f){const r=await fetch(BASE+f+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(f);return r.json();}
+async function load(){
+  try{S=await get("stats.json");}catch(e){$("upd").textContent="Could not load data";$("dot").className="dot stale";return;}
+  try{T=await get("trades.json");}catch(e){}
+  try{P=await get("prices.json");}catch(e){}
+  renderTop();renderStrip();renderChart();renderFeed();renderHeat();checkNew();
+  const first=!$("picks").children.length; if(first)renderPicks(); runSim();
+}
+load();setInterval(load,60000);setInterval(renderStrip,1000);setInterval(renderTop,30000);
 </script>
 </body></html>
