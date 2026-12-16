@@ -104,6 +104,9 @@ input[type=range]{width:100%}
 .proj div{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-family:'JetBrains Mono',monospace}
 .proj .h{font-family:Inter,sans-serif;color:var(--dim);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;background:rgba(255,255,255,.02)}
 .proj .l{text-align:left;font-family:Inter,sans-serif;color:var(--dim)}
+.asif{background:linear-gradient(90deg,rgba(124,92,255,.16),rgba(34,211,238,.06));border:1px solid rgba(124,92,255,.35);border-radius:12px;
+  padding:10px 14px;margin-bottom:10px;font-size:.9rem;font-style:italic;color:#e6edf7}
+.asif .sm{font-style:normal;margin-top:4px}.mono{font-family:'JetBrains Mono',monospace;color:#fff}
 .toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:50}
 .toast{background:#111a2e;border:1px solid var(--line);border-left:4px solid var(--up);border-radius:12px;padding:10px 14px;font-size:.84rem;
   box-shadow:0 10px 30px rgba(0,0,0,.4);animation:in .3s ease-out}
@@ -164,6 +167,8 @@ footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
       <div class="picks" id="picks"></div></div>
   </div>
   <div>
+    <div class="asif"><div>"If I had run these strategies with this wallet from the moment they started, where would I be right now?"</div>
+      <div class="sm">Running for <b class="mono" id="simTimer">–</b> <span id="simSince"></span></div></div>
     <div class="res" id="simRes"></div>
     <div class="sm" id="simSpan" style="margin:-2px 0 8px"></div>
     <div class="proj" id="simProj"></div>
@@ -375,6 +380,14 @@ function simulate(keys,W,mode,risk,fixedC,dedupe){
     pts.push({x:new Date(t.t).getTime(),y:+w.toFixed(2)}); }
   return {w,n,wins,dd,pts,t0,winSum,lossSum,skipped};
 }
+let simT0=null;
+function tickTimer(){
+  if(!simT0){$("simTimer").textContent="–";$("simSince").textContent="";return;}
+  const sec=Math.floor((Date.now()-simT0)/1000),d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),s2=sec%60;
+  $("simTimer").textContent=(d?d+"d ":"")+String(h).padStart(2,"0")+"h "+String(m).padStart(2,"0")+"m "+String(s2).padStart(2,"0")+"s";
+  $("simSince").textContent="· since "+new Date(simT0).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" CT, when the earliest picked strategy made its first trade";
+}
+setInterval(tickTimer,1000);
 function runSim(){
   if(!S)return;
   const W=+$("simW").value||100,mode=$("simMode").value,risk=(+$("simR").value)/100,fc=+$("simC").value||1,dd=$("simDup").checked;
@@ -385,6 +398,7 @@ function runSim(){
     <div><div class="sm">Profit</div><div class="v ${cls(p)}">${sgn(p)}</div></div><div><div class="sm">ROI</div><div class="v ${cls(p)}">${sgn(100*p/W,1)}%</div></div>
     <div><div class="sm">Trades · win rate</div><div class="v">${combo.n} · ${combo.n?(100*combo.wins/combo.n).toFixed(1):"–"}%</div></div>
     <div><div class="sm">Worst drop</div><div class="v dn">-${(100*combo.dd).toFixed(1)}%</div></div>`;
+  simT0=combo.n?combo.t0:null; tickTimer();
   const days=Math.max(1/24,(Date.now()-combo.t0)/864e5), perDay=p/days, g=combo.w>0?Math.pow(combo.w/W,1/days)-1:-1;
   $("simSpan").innerHTML=combo.n?`Data covers <b>${days>=1?days.toFixed(1)+" days":(days*24).toFixed(1)+" hours"}</b> (since ${new Date(combo.t0).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} CT) · ${(combo.n/days).toFixed(0)} trades/day · avg ${sgn(perDay)}/day`+(days<3?` · <span style="color:#f59e0b">under 3 days of data, projections are very rough</span>`:""):"";
   const L=combo.n-combo.wins;
