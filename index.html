@@ -183,13 +183,15 @@ footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
 <footer>
   Paper trading only: no real money, no real orders. Every trade is simulated against Kalshi's live order book
   (real asks, Kalshi taker fees included) and settled on Kalshi's official result. Fixed-size strategies are shown
-  against a nominal $100 wallet. Prices: Coinbase (crypto) and Kraken stand-ins (gold via PAXG, FX).
+  against a nominal $100 wallet. Alt rows count ETH, SOL, XRP, gold and EUR/USD only
+  (WTI, silver and USD/JPY were moved to a separate shadow log on Dec 16 after losing overnight). Prices: Coinbase (crypto) and Kraken stand-ins (gold via PAXG, FX).
   Data updates every ~2–5 minutes; this page checks every minute.
 </footer>
 </div>
 <div class="toasts" id="toasts"></div>
 <script>
 const BASE="https://raw.githubusercontent.com/JRobby94/kalshi-dryrun-dashboard/data/";
+const DROPPED=new Set(["WTI","SILVER","USDJPY"]);
 const WALLET=new Set(["N100","N95_100","N_dip50","N10_dip","N95W"]);
 const DEF={
  "N_fav90_last5_hold":"<b>BTC 15-min.</b> With 3–5 minutes left, buy whichever side is the favourite at 90–97¢ and hold to settlement. Fixed 4 contracts.",
@@ -431,6 +433,11 @@ async function get(f){const r=await fetch(BASE+f+"?t="+Date.now(),{cache:"no-sto
 async function load(){
   try{S=await get("stats.json");}catch(e){$("upd").textContent="Could not load data";$("dot").className="dot stale";return;}
   try{T=await get("trades.json");}catch(e){}
+  // Dec 16: WTI / silver / USDJPY moved to a hidden shadow log -> drop their history from the alt rows too
+  const isX=t=>t.m.startsWith("Alts")&&DROPPED.has(t.u), gone=T.filter(isX); T=T.filter(t=>!isX(t));
+  (S.rows||[]).forEach(r=>{const g=gone.filter(t=>t.m===r.market&&t.s===r.name); if(!g.length)return;
+    const w0=Math.round((r.wr||0)*r.n/100), gp=g.reduce((a,t)=>a+t.p,0), gw=g.filter(t=>t.p>0).length;
+    r.pnl-=gp; r.n-=g.length; r.wr=r.n?100*(w0-gw)/r.n:null; delete r.cur; delete r.roi;});
   try{P=await get("prices.json");}catch(e){}
   renderTop();renderStrip();renderChart();renderFeed();renderHeat();checkNew();
   const first=!$("picks").children.length; if(first)renderPicks(); runSim();
