@@ -61,8 +61,18 @@ h2 small{font-weight:400;color:var(--dim);font-size:.78rem;margin-left:8px}
 .mini{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .mini span{font-size:.72rem;background:rgba(255,255,255,.05);border:1px solid var(--line);padding:3px 8px;border-radius:8px}
 @media(max-width:760px){.row{grid-template-columns:30px 1.7fr 1fr 1.1fr}.hidec{display:none}}
-.chartbox{padding:14px;height:340px}
+.chartbox{padding:10px 14px 14px}
+.cscroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.cscroll::-webkit-scrollbar{height:8px}.cscroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:8px}
+.cinner{height:320px;position:relative;min-width:100%}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.ctl .tab{padding:5px 11px;font-size:.76rem}
+.leg{cursor:pointer;display:flex;align-items:center;gap:6px;font-size:.74rem;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--txt)}
+.leg.off{opacity:.35;text-decoration:line-through}
+.leg i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.ctl .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+.grid2>div,.simgrid>div{min-width:0}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}}
 .feed{max-height:420px;overflow:auto}
 .tr{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:.84rem;align-items:center}
@@ -116,8 +126,16 @@ footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
 <div class="tabs" id="tabs"></div>
 <div class="card board" id="board"></div>
 
-<h2>P&amp;L over time <small>tap names in the legend to show or hide</small></h2>
-<div class="card chartbox"><canvas id="pnlChart"></canvas></div>
+<h2>P&amp;L over time <small>swipe/scroll sideways · tap names to show or hide</small></h2>
+<div class="card chartbox">
+  <div class="ctl" id="pnlCtl">
+    <div class="tab" data-r="6">6h</div><div class="tab" data-r="24">24h</div><div class="tab" data-r="72">3d</div><div class="tab on" data-r="0">All</div>
+    <div class="sep"></div>
+    <div class="tab" data-v="top3">Top 3</div><div class="tab" data-v="bot3">Bottom 3</div><div class="tab" data-v="all">All</div><div class="tab" data-v="none">None</div>
+  </div>
+  <div class="ctl" id="pnlLeg"></div>
+  <div class="cscroll" id="pnlScroll"><div class="cinner" id="pnlInner"><canvas id="pnlChart"></canvas></div></div>
+</div>
 
 <div class="grid2">
   <div><h2>Recent trades</h2><div class="card feed" id="feed"></div></div>
@@ -139,7 +157,7 @@ footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
   </div>
   <div>
     <div class="res" id="simRes"></div>
-    <div style="height:300px"><canvas id="simChart"></canvas></div>
+    <div class="cscroll" id="simScroll"><div class="cinner" id="simInner" style="height:300px"><canvas id="simChart"></canvas></div></div>
     <div class="sm" style="margin-top:8px">Uses every settled dry-run trade of the picked strategies in time order, rescaled to your sizing
       (profit per contract × your contracts). Each strategy alone is drawn faintly for comparison. Past results, small sample.</div>
   </div>
@@ -250,19 +268,51 @@ function renderStrip(){
       <div class="c"><span class="${cls(c1||0)}">${c1!=null?sgn(c1*100,2)+"%":"–"}</span> <span class="sm">1m</span> <span class="${cls(c15||0)}">${c15!=null?sgn(c15*100,2)+"%":"–"}</span> <span class="sm">15m</span></div></div>`;});}
   $("strip").innerHTML=h;
 }
+let pnlRange=0,vis=null;   // hours (0=all); vis = Set of visible labels
+const PX_PER_HOUR=46;
+function widen(innerId,scrollId,pts){   // make the canvas wider than the screen when the time span is long -> sideways scroll
+  const xs=pts.flat().map(p=>p.x);if(!xs.length)return;
+  const span=(Math.max(...xs)-Math.min(...xs))/36e5, box=$(scrollId).clientWidth||800;
+  const w=Math.max(box,Math.round(span*PX_PER_HOUR));
+  const el=$(innerId); const changed=el.style.width!==w+"px"; el.style.width=w+"px";
+  if(changed) requestAnimationFrame(()=>{$(scrollId).scrollLeft=$(scrollId).scrollWidth;});   // start at the latest data
+}
+function renderLeg(){
+  if(!pnlChart)return;
+  $("pnlLeg").innerHTML=pnlChart.data.datasets.map((d,i)=>`<span class="leg ${vis.has(d.label)?"":"off"}" data-i="${i}"><i style="background:${d.borderColor}"></i>${d.label}</span>`).join("");
+  document.querySelectorAll("#pnlLeg .leg").forEach(el=>{const i=+el.dataset.i;
+    el.onclick=()=>{const d=pnlChart.data.datasets[i];vis.has(d.label)?vis.delete(d.label):vis.add(d.label);renderChart();};
+    el.onmouseenter=()=>{pnlChart.data.datasets.forEach((d,j)=>d.borderWidth=j===i?3.5:1);pnlChart.update("none");};
+    el.onmouseleave=()=>{pnlChart.data.datasets.forEach(d=>d.borderWidth=2.2);pnlChart.update("none");};});
+}
+function setVis(mode){
+  const rows=(S.rows||[]).map(norm).sort((a,b)=>b.pnl-a.pnl),lab=r=>r.name+(r.market.startsWith("Alts")?" (alts)":r.market.includes("hourly")?" (hourly)":"");
+  vis=new Set(mode==="top3"?rows.slice(0,3).map(lab):mode==="bot3"?rows.slice(-3).map(lab):mode==="all"?rows.map(lab):[]);
+  renderChart();
+}
+document.querySelectorAll("#pnlCtl .tab").forEach(t=>t.onclick=()=>{
+  if(t.dataset.r!=null){pnlRange=+t.dataset.r;document.querySelectorAll("#pnlCtl [data-r]").forEach(x=>x.classList.toggle("on",x===t));
+    const el=$("pnlInner");el.style.width="";renderChart();}
+  else{setVis(t.dataset.v);}
+});
 function renderChart(){
   if(!window.Chart||!S)return;
   const ds=(S.rows||[]).map(norm).sort((a,b)=>b.pnl-a.pnl).map((r,i)=>{const k=key(r.market,r.name);let c=0;
-    const pts=T.filter(t=>t.m===r.market&&t.s===r.name).map(t=>({x:new Date(t.t).getTime(),y:+(c+=t.p).toFixed(2)}));
-    return {label:r.name+(r.market.startsWith("Alts")?" (alts)":r.market.includes("hourly")?" (hourly)":""),data:pts,borderColor:colors[k],backgroundColor:colors[k],
-      borderWidth:2,pointRadius:0,tension:.15,hidden:i>=6};});
+    const cut=pnlRange?Date.now()-pnlRange*36e5:0;
+    const pts=T.filter(t=>t.m===r.market&&t.s===r.name).map(t=>({x:new Date(t.t).getTime(),y:+(c+=t.p).toFixed(2)})).filter(p=>p.x>=cut);
+    const label=r.name+(r.market.startsWith("Alts")?" (alts)":r.market.includes("hourly")?" (hourly)":"");
+    return {label,data:pts,borderColor:colors[k],backgroundColor:colors[k],
+      borderWidth:2.2,pointRadius:0,pointHoverRadius:4,tension:.15,hidden:vis?!vis.has(label):i>=3};});
+  if(!vis)vis=new Set(ds.filter(d=>!d.hidden).map(d=>d.label));
+  widen("pnlInner","pnlScroll",ds.filter(d=>!d.hidden).map(d=>d.data));
   const opts={responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"nearest",intersect:false},
     scales:{x:{type:"linear",ticks:{color:"#8a97ad",maxTicksLimit:8,callback:v=>new Date(v).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric"})},grid:{color:"rgba(255,255,255,.05)"}},
-      y:{ticks:{color:"#8a97ad",callback:v=>"$"+v},grid:{color:"rgba(255,255,255,.05)"}}},
-    plugins:{legend:{labels:{color:"#cbd5e1",boxWidth:10,font:{size:11}}},tooltip:{callbacks:{title:i=>new Date(i[0].parsed.x).toLocaleString("en-US",{timeZone:"America/Chicago"}),label:i=>`${i.dataset.label}: $${i.parsed.y}`}}}};
-  if(pnlChart){const hid={};pnlChart.data.datasets.forEach((d,i)=>hid[d.label]=!pnlChart.isDatasetVisible(i));
-    ds.forEach(d=>{if(d.label in hid)d.hidden=hid[d.label];});pnlChart.data.datasets=ds;pnlChart.update();}
+      y:{position:"right",ticks:{color:"#8a97ad",callback:v=>"$"+v},grid:{color:"rgba(255,255,255,.05)"}}},
+    plugins:{legend:{display:false},
+      tooltip:{callbacks:{title:i=>new Date(i[0].parsed.x).toLocaleString("en-US",{timeZone:"America/Chicago"}),label:i=>`${i.dataset.label}: $${i.parsed.y}`}}}};
+  if(pnlChart){pnlChart.data.datasets=ds;pnlChart.update();}
   else pnlChart=new Chart($("pnlChart"),{type:"line",data:{datasets:ds},options:opts});
+  renderLeg();
 }
 function renderFeed(){
   const last=T.slice(-25).reverse();
@@ -325,8 +375,9 @@ function runSim(){
     ds.push({label:k.split("|")[1],data:s.pts,borderColor:(colors[k]||"#888")+"99",backgroundColor:colors[k],borderWidth:1.5,pointRadius:0,tension:.1});});
   const opts={responsive:true,maintainAspectRatio:false,animation:false,
     scales:{x:{type:"linear",ticks:{color:"#8a97ad",maxTicksLimit:6,callback:v=>new Date(v).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric"})},grid:{color:"rgba(255,255,255,.05)"}},
-      y:{ticks:{color:"#8a97ad",callback:v=>"$"+v},grid:{color:"rgba(255,255,255,.05)"}}},
+      y:{position:"right",ticks:{color:"#8a97ad",callback:v=>"$"+v},grid:{color:"rgba(255,255,255,.05)"}}},
     plugins:{legend:{labels:{color:"#cbd5e1",boxWidth:10,font:{size:11}}}}};
+  widen("simInner","simScroll",ds.map(d=>d.data));
   if(simChart){simChart.data.datasets=ds;simChart.update();}else simChart=new Chart($("simChart"),{type:"line",data:{datasets:ds},options:opts});
 }
 ["simW","simMode","simR","simC","simDup"].forEach(id=>$(id).addEventListener("input",runSim));
