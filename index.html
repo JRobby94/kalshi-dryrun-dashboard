@@ -4,95 +4,159 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Kalshi dry-run scoreboard</title>
+<title>Kalshi Dry-Run Scoreboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--txt:#e2e8f0;--dim:#94a3b8;--up:#22c55e;--dn:#ef4444}
-  *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;padding:16px;background:var(--bg);color:var(--txt)}
-  h1{font-size:1.3rem;margin:0 0 4px}
-  .sub{color:var(--dim);font-size:.85rem;margin-bottom:14px}
-  .wrap{overflow-x:auto;max-width:1050px}
-  table{border-collapse:collapse;width:100%;min-width:640px}
-  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
-  th{background:var(--panel);position:sticky;top:0;font-weight:600;font-size:.85rem}
-  td:nth-child(2),th:nth-child(2){text-align:left}
-  small{color:var(--dim)}
-  .name{cursor:pointer;font-weight:600;border-bottom:1px dashed var(--dim)}
-  .def td{background:#111c33;text-align:left;color:#cbd5e1;font-size:.9rem;border-bottom:1px solid var(--line)}
-  .up{color:var(--up)} .dn{color:var(--dn)}
-  .note{color:var(--dim);font-size:.8rem;max-width:1050px;margin-top:14px;line-height:1.5}
-  .stale{color:#f59e0b}
+:root{--bg:#070b14;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.08);--txt:#e6edf7;--dim:#8a97ad;
+  --up:#22e39a;--dn:#ff5c7a;--acc:#7c5cff;--acc2:#22d3ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--txt);background:var(--bg);min-height:100vh;
+  background-image:radial-gradient(900px 500px at 10% -10%,rgba(124,92,255,.25),transparent 60%),
+                   radial-gradient(800px 500px at 100% 0%,rgba(34,211,238,.18),transparent 60%)}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 18px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.02em;
+  background:linear-gradient(90deg,#fff,#b9a8ff 45%,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:.78rem;color:var(--dim);margin-top:4px}
+.live{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--dim);background:var(--card);
+  border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--up);box-shadow:0 0 0 0 rgba(34,227,154,.7);animation:pulse 2s infinite}
+.dot.stale{background:#f59e0b;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,227,154,.6)}70%{box-shadow:0 0 0 10px rgba(34,227,154,0)}100%{box-shadow:0 0 0 0 rgba(34,227,154,0)}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 18px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px)}
+.kpi .l{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.kpi .v{font-family:'JetBrains Mono',monospace;font-size:1.45rem;font-weight:700;margin-top:6px}
+.kpi .s{font-size:.75rem;color:var(--dim);margin-top:2px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--dim);padding:7px 14px;border-radius:999px;
+  font-size:.82rem;font-weight:500;transition:.15s}
+.tab:hover{color:var(--txt)} .tab.on{color:#fff;background:linear-gradient(90deg,var(--acc),#5b8cff);border-color:transparent}
+.board{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.row{display:grid;grid-template-columns:46px 1.7fr .9fr 1.2fr .8fr .8fr;align-items:center;gap:10px;padding:13px 16px;
+  border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
+.row:hover{background:rgba(255,255,255,.03)}
+.head{cursor:default;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);background:rgba(255,255,255,.02)}
+.head:hover{background:rgba(255,255,255,.02)}
+.rank{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--dim);text-align:center}
+.medal{font-size:1.2rem}
+.nm{font-weight:700} .mk{font-size:.72rem;color:var(--dim);margin-top:2px}
+.chip{display:inline-block;font-size:.65rem;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:2px;
+  background:rgba(124,92,255,.18);color:#c4b5fd}
+.num{font-family:'JetBrains Mono',monospace;text-align:right}
+.up{color:var(--up)} .dn{color:var(--dn)}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:6px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;border-radius:99px}
+.sm{font-size:.72rem;color:var(--dim)}
+.def{padding:12px 16px 14px 72px;background:linear-gradient(90deg,rgba(124,92,255,.12),transparent);
+  border-bottom:1px solid var(--line);font-size:.88rem;color:#cdd6e6;line-height:1.5}
+.def b{color:#fff}
+.hidec{display:block} @media(max-width:700px){.row{grid-template-columns:34px 1.6fr 1.1fr .9fr}.hidec{display:none}}
+footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:16px}
+.empty{padding:30px;text-align:center;color:var(--dim)}
 </style>
 </head>
-<body>
-<h1>Kalshi dry-run scoreboard</h1>
-<div class="sub" id="upd">Loading…</div>
-<div class="wrap"><table>
-  <thead><tr><th>#</th><th>Strategy <small>(tap for rules)</small></th><th>Time logged</th><th>Starting wallet</th>
-  <th>P&amp;L</th><th>Current wallet</th><th>Trades</th><th>Win rate</th></tr></thead>
-  <tbody id="rows"></tbody>
-</table></div>
-<div class="note">
-  Paper trading only: no real money and no real orders. Every trade is simulated against Kalshi's live order book
-  (fills at the real asks, Kalshi taker fees included) and settled on Kalshi's official result.
-  Strategies with a fixed contract size are shown against a nominal $100 so every row compares the same way.
-  Ranked by P&amp;L, re-sorted on every update. Page refreshes every minute; data updates about every 5 minutes.
+<body><div class="wrap">
+<header>
+  <div><h1>Kalshi Dry-Run Scoreboard</h1>
+  <div class="tag">Paper-trading prediction-market strategies on live Kalshi order books</div></div>
+  <div class="live"><span class="dot" id="dot"></span><span id="upd">connecting…</span></div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="l">Combined P&amp;L</div><div class="v" id="k1">–</div><div class="s" id="k1s"></div></div>
+  <div class="kpi"><div class="l">Leader</div><div class="v" id="k2" style="font-size:1.1rem">–</div><div class="s" id="k2s"></div></div>
+  <div class="kpi"><div class="l">Trades settled</div><div class="v" id="k3">–</div><div class="s" id="k3s"></div></div>
+  <div class="kpi"><div class="l">Overall win rate</div><div class="v" id="k4">–</div><div class="s" id="k4s"></div></div>
+</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="board" id="board"></div>
+
+<footer>
+  Paper trading only: no real money, no real orders. Every trade is simulated against Kalshi's live order book
+  (real asks, Kalshi taker fees included) and settled on Kalshi's official result. Fixed-size strategies are shown
+  against a nominal $100 wallet so every row compares the same way. Tap a strategy for its rules.
+  Data refreshes about every 5 minutes; this page checks every minute.
+</footer>
 </div>
 <script>
-const DATA = "https://raw.githubusercontent.com/JRobby94/kalshi-dryrun-dashboard/data/stats.json";
-const DEF = {
-  "N_fav90_last5_hold": "BTC 15-minute market. With 3–5 minutes left, buy whichever side (Yes or No) is the favourite at 90–97¢ and hold to settlement. Fixed 4 contracts.",
-  "N100": "Same rules as N (favourite at 90–97¢, 3–5 min left, hold), on its own $100 wallet risking 10% of the wallet per trade.",
-  "N95_100": "Favourite at 90–95¢ with 1–5 minutes left, hold to settlement. $100 wallet, 10% per trade.",
-  "N_dip50": "N100 rules, plus one extra buy (another 10% of the wallet) if the favourite dips to 50¢ or less with at least 1 minute left.",
-  "N10_dip": "N rules at a fixed 10 contracts, plus 10 more if the favourite dips to 50¢ or less. After a loss, the next 5 trades use half size.",
-  "T_fav75_early_hold": "BTC 15-minute market. With 5–14 minutes left, buy the favourite at 75–90¢ and hold to settlement. Fixed 4 contracts.",
-  "U_fav75_early_ins": "T's entry, plus 'insurance': if both sides together can later be bought for 80¢ or less, buy the other side too and lock in a profit.",
-  "N": "Same as BTC's N (favourite at 90–97¢, 3–5 min left, hold) on ETH, SOL, XRP, gold, silver, WTI oil, EUR/USD and USD/JPY 15-minute markets. Fixed 4 contracts.",
-  "N95": "Favourite at 90–95¢ with 1–5 minutes left on the alt-coin, commodity and FX 15-minute markets. Fixed 4 contracts.",
-  "N95W": "N95 rules on the alt/commodity/FX markets, sharing one $100 wallet at 10% per trade.",
-  "N_dip": "Alt/commodity/FX N at a fixed 10 contracts, plus 10 more if the favourite dips to 50¢ or less with at least 1 minute left.",
-  "H1_fav_lock_model": "BTC hourly price ladder. With 5–15 minutes left, buy the favourite at 70–85¢ when our model agrees; buy the other side as insurance if both together cost 80¢ or less.",
-  "H2_fav_lock_any": "Same as H1 without the model check: favourite at 70–85¢, 5–15 min left, insure when both sides cost 80¢ or less.",
-  "H6_fav_hold": "BTC hourly price ladder. With 15–30 minutes left, buy the favourite at 70–85¢ and hold to settlement.",
-  "B1_band300_70_80": "BTC hourly. Bet BTC finishes inside a $300 range around the current price (Yes on the strike below + No on the strike above) when the pair costs 70–80¢ with 5–15 minutes left.",
-  "B2_band300_85_95": "Same $300 range bet when the pair costs 85–95¢ with 10–20 minutes left."
+const DATA="https://raw.githubusercontent.com/JRobby94/kalshi-dryrun-dashboard/data/stats.json";
+const WALLET=new Set(["N100","N95_100","N_dip50","N10_dip","N95W"]);
+const DEF={
+ "N_fav90_last5_hold":"<b>BTC 15-min.</b> With 3–5 minutes left, buy whichever side is the favourite at 90–97¢ and hold to settlement. Fixed 4 contracts.",
+ "N100":"<b>BTC 15-min.</b> Same rules as N (favourite at 90–97¢, 3–5 min left, hold) on its own $100 wallet, risking 10% of the wallet per trade.",
+ "N95_100":"<b>BTC 15-min.</b> Favourite at 90–95¢ with 1–5 minutes left, hold to settlement. $100 wallet, 10% per trade.",
+ "N_dip50":"<b>BTC 15-min.</b> N100 rules plus one extra buy (another 10% of the wallet) if the favourite dips to 50¢ or less with at least 1 minute left.",
+ "N10_dip":"<b>BTC 15-min.</b> N rules at a fixed 10 contracts, plus 10 more if the favourite dips to 50¢ or less. After a loss, the next 5 trades use half size.",
+ "T_fav75_early_hold":"<b>BTC 15-min.</b> With 5–14 minutes left, buy the favourite at 75–90¢ and hold to settlement. Fixed 4 contracts.",
+ "U_fav75_early_ins":"<b>BTC 15-min.</b> T's entry plus insurance: if both sides together can later be bought for 80¢ or less, buy the other side too and lock in a profit.",
+ "N":"<b>Alts, commodities &amp; FX 15-min.</b> N rules (favourite at 90–97¢, 3–5 min left, hold) on ETH, SOL, XRP, gold, silver, WTI oil, EUR/USD and USD/JPY. Fixed 4 contracts.",
+ "N95":"<b>Alts, commodities &amp; FX 15-min.</b> Favourite at 90–95¢ with 1–5 minutes left, hold. Fixed 4 contracts.",
+ "N95W":"<b>Alts, commodities &amp; FX 15-min.</b> N95 rules sharing one $100 wallet at 10% per trade.",
+ "N_dip":"<b>Alts, commodities &amp; FX 15-min.</b> N at a fixed 10 contracts, plus 10 more if the favourite dips to 50¢ or less with at least 1 minute left.",
+ "H1_fav_lock_model":"<b>BTC hourly ladder.</b> With 5–15 minutes left, buy the favourite at 70–85¢ when our model agrees; insure with the other side if both together cost 80¢ or less.",
+ "H2_fav_lock_any":"<b>BTC hourly ladder.</b> Same as H1 without the model check.",
+ "H6_fav_hold":"<b>BTC hourly ladder.</b> With 15–30 minutes left, buy the favourite at 70–85¢ and hold to settlement.",
+ "B1_band300_70_80":"<b>BTC hourly ladder.</b> Bet BTC finishes inside a $300 range around the current price (Yes on the strike below + No on the strike above) when the pair costs 70–80¢ with 5–15 minutes left.",
+ "B2_band300_85_95":"<b>BTC hourly ladder.</b> Same $300 range bet when the pair costs 85–95¢ with 10–20 minutes left."
 };
-const money = v => (v < 0 ? "-$" : "$") + Math.abs(v).toFixed(2);
-const sgn = v => (v >= 0 ? "+" : "") + v.toFixed(2);
-function hrs(h){ if(h==null) return "-"; const m=Math.floor(h*60), d=Math.floor(m/1440), r=m%1440;
-  return (d?d+"d ":"")+Math.floor(r/60)+"h "+String(r%60).padStart(2,"0")+"m"; }
-let open = new Set();
-function render(j){
-  const rows = (j.rows||[]).slice().sort((a,b)=>b.pnl-a.pnl);
-  const tb = document.getElementById("rows"); tb.innerHTML = "";
+const $=id=>document.getElementById(id);
+const money=v=>(v<0?"-$":"$")+Math.abs(v).toFixed(2);
+const sgn=(v,d=2)=>(v>=0?"+":"")+v.toFixed(d);
+const cls=v=>v>0?"up":v<0?"dn":"";
+function hrs(h){if(h==null)return"–";const m=Math.floor(h*60),d=Math.floor(m/1440),r=m%1440;
+  return(d?d+"d ":"")+Math.floor(r/60)+"h "+String(r%60).padStart(2,"0")+"m";}
+let DATAJ=null, tab="All", open=new Set();
+function norm(r){const start=r.start!=null?r.start:100;
+  return {...r,start,cur:r.cur!=null?r.cur:start+r.pnl,roi:r.roi!=null?r.roi:100*r.pnl/start,
+          fixed:r.fixed!=null?r.fixed:!WALLET.has(r.name),wins:r.wr!=null?Math.round(r.wr*r.n/100):0};}
+function render(){
+  if(!DATAJ)return;
+  const all=(DATAJ.rows||[]).map(norm);
+  // KPIs
+  const tot=all.reduce((a,r)=>a+r.pnl,0), n=all.reduce((a,r)=>a+r.n,0), w=all.reduce((a,r)=>a+r.wins,0);
+  const best=all.slice().sort((a,b)=>b.pnl-a.pnl)[0], pos=all.filter(r=>r.pnl>0).length;
+  $("k1").innerHTML=`<span class="${cls(tot)}">${sgn(tot)}</span>`; $("k1s").textContent=`${pos} of ${all.length} strategies profitable`;
+  $("k2").textContent=best?best.name:"–"; $("k2s").innerHTML=best?`<span class="up">${sgn(best.roi,1)}%</span> · ${best.market}`:"";
+  $("k3").textContent=n.toLocaleString(); $("k3s").textContent=`${all.reduce((a,r)=>a+(r.open||0),0)} open right now`;
+  $("k4").textContent=n?(100*w/n).toFixed(1)+"%":"–"; $("k4s").textContent=`${w.toLocaleString()} wins`;
+  // tabs
+  const mkts=["All",...new Set(all.map(r=>r.market))];
+  $("tabs").innerHTML=mkts.map(m=>`<div class="tab ${m===tab?"on":""}" data-m="${m}">${m}</div>`).join("");
+  document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{tab=t.dataset.m;render();});
+  // board
+  const rows=all.filter(r=>tab==="All"||r.market===tab).sort((a,b)=>b.pnl-a.pnl);
+  const maxR=Math.max(1,...rows.map(r=>Math.abs(r.roi)));
+  let h=`<div class="row head"><div>#</div><div>Strategy</div><div class="num">P&amp;L</div>
+    <div class="num">Wallet / ROI</div><div class="num hidec">Trades</div><div class="num hidec">Win rate</div></div>`;
   rows.forEach((r,i)=>{
-    const cls = r.pnl>0?"up":r.pnl<0?"dn":"";
-    const key = r.market+"|"+r.name;
-    const tr = document.createElement("tr");
-    const start = r.start!=null ? r.start : 100, cur = r.cur!=null ? r.cur : start + r.pnl, roi = r.roi!=null ? r.roi : 100*r.pnl/start;
-    tr.innerHTML = `<td>${i+1}</td><td><span class="name">${r.name}</span><br><small>${r.market||""}</small></td>
-      <td>${hrs(r.hrs)}</td><td>${money(start)}${r.fixed?'<br><small>fixed size</small>':''}</td>
-      <td class="${cls}"><b>${sgn(r.pnl)}</b></td><td>${money(cur)}<br><small class="${cls}">${sgn(roi)}%</small></td>
-      <td>${r.n}${r.open?` <small>(+${r.open} open)</small>`:""}</td><td>${r.wr!=null?r.wr.toFixed(1)+"%":"-"}</td>`;
-    tr.querySelector(".name").onclick = ()=>{ open.has(key)?open.delete(key):open.add(key); render(j); };
-    tb.appendChild(tr);
-    if(open.has(key)){
-      const d = document.createElement("tr"); d.className="def";
-      d.innerHTML = `<td></td><td colspan="7">${DEF[r.name]||"No description yet."}</td>`;
-      tb.appendChild(d);
-    }
+    const key=r.market+"|"+r.name, medal=["🥇","🥈","🥉"][i];
+    const pct=Math.abs(r.roi)/maxR*50, bar=r.roi>=0?`left:50%;width:${pct}%;background:linear-gradient(90deg,#16a37466,var(--up))`
+                                           :`right:50%;width:${pct}%;background:linear-gradient(270deg,#b9284566,var(--dn))`;
+    h+=`<div class="row" data-k="${key}">
+      <div class="rank">${medal?`<span class="medal">${medal}</span>`:i+1}</div>
+      <div><div class="nm">${r.name}${r.fixed?'<span class="chip">fixed size</span>':''}</div>
+        <div class="mk">${r.market} · ${hrs(r.hrs)} logged · start ${money(r.start)}</div></div>
+      <div class="num ${cls(r.pnl)}" style="font-weight:700">${sgn(r.pnl)}</div>
+      <div class="num">${money(r.cur)} <span class="sm ${cls(r.roi)}">${sgn(r.roi,1)}%</span>
+        <div class="bar"><i style="${bar}"></i></div></div>
+      <div class="num hidec">${r.n}${r.open?` <span class="sm">+${r.open}</span>`:""}</div>
+      <div class="num hidec">${r.wr!=null?r.wr.toFixed(1)+"%":"–"}</div></div>`;
+    if(open.has(key)) h+=`<div class="def">${DEF[r.name]||"No description yet."}
+      <div class="sm" style="margin-top:6px">${r.n} trades · ${r.wr!=null?r.wr.toFixed(1)+"% win rate":""} · ${hrs(r.hrs)} logged</div></div>`;
   });
-  const t = new Date(j.updated_utc), age = (Date.now()-t)/60000;
-  document.getElementById("upd").innerHTML = `Data as of ${t.toLocaleString()}` +
-    (age>20?` <span class="stale">(no update for ${Math.round(age)} min)</span>`:"");
+  if(!rows.length) h+=`<div class="empty">No strategies in this market yet.</div>`;
+  $("board").innerHTML=h;
+  document.querySelectorAll(".row[data-k]").forEach(el=>el.onclick=()=>{const k=el.dataset.k;open.has(k)?open.delete(k):open.add(k);render();});
+  const t=new Date(DATAJ.updated_utc), age=(Date.now()-t)/60000;
+  $("upd").textContent=age>20?`no update for ${Math.round(age)} min`:`Live · updated ${t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}`;
+  $("dot").className="dot"+(age>20?" stale":"");
 }
-let last=null;
-async function load(){
-  try{ const r = await fetch(DATA+"?t="+Date.now(),{cache:"no-store"}); last = await r.json(); render(last); }
-  catch(e){ document.getElementById("upd").textContent = "Could not load data yet."; }
-}
-load(); setInterval(load, 60000);
+async function load(){try{const r=await fetch(DATA+"?t="+Date.now(),{cache:"no-store"});DATAJ=await r.json();render();}
+  catch(e){$("upd").textContent="Could not load data";$("dot").className="dot stale";}}
+load(); setInterval(load,60000); setInterval(render,30000);
 </script>
-</body>
-</html>
+</body></html>
