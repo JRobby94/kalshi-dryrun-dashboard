@@ -131,7 +131,7 @@ footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
   <div class="ctl" id="pnlCtl">
     <div class="tab" data-r="6">6h</div><div class="tab" data-r="24">24h</div><div class="tab" data-r="72">3d</div><div class="tab on" data-r="0">All</div>
     <div class="sep"></div>
-    <div class="tab" data-v="top3">Top 3</div><div class="tab" data-v="bot3">Bottom 3</div><div class="tab" data-v="all">All</div><div class="tab" data-v="none">None</div>
+    <div class="tab on" data-v="top3">Top 3</div><div class="tab" data-v="bot3">Bottom 3</div><div class="tab" data-v="all">All</div><div class="tab" data-v="none">None</div>
   </div>
   <div class="ctl" id="pnlLeg"></div>
   <div class="cscroll" id="pnlScroll"><div class="cinner" id="pnlInner"><canvas id="pnlChart"></canvas></div></div>
@@ -227,7 +227,7 @@ function renderTop(){
   $("k4").textContent=n?(100*w/n).toFixed(1)+"%":"–";$("k4s").textContent=`${w.toLocaleString()} wins of ${n.toLocaleString()} trades`;
   const mkts=["All",...new Set(all.map(r=>r.market))];
   $("tabs").innerHTML=mkts.map(m=>`<div class="tab ${m===tab?"on":""}" data-m="${m}">${m}</div>`).join("");
-  document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{tab=t.dataset.m;renderTop();});
+  document.querySelectorAll("#tabs .tab").forEach(t=>t.onclick=()=>{tab=t.dataset.m;renderTop();});
   const rows=all.filter(r=>tab==="All"||r.market===tab).sort((a,b)=>b.pnl-a.pnl);
   const maxR=Math.max(1,...rows.map(r=>Math.abs(r.roi)));
   let h=`<div class="row head"><div>#</div><div>Strategy</div><div class="num">P&amp;L</div><div class="num">Wallet / ROI</div>
@@ -281,7 +281,7 @@ function renderLeg(){
   if(!pnlChart)return;
   $("pnlLeg").innerHTML=pnlChart.data.datasets.map((d,i)=>`<span class="leg ${vis.has(d.label)?"":"off"}" data-i="${i}"><i style="background:${d.borderColor}"></i>${d.label}</span>`).join("");
   document.querySelectorAll("#pnlLeg .leg").forEach(el=>{const i=+el.dataset.i;
-    el.onclick=()=>{const d=pnlChart.data.datasets[i];vis.has(d.label)?vis.delete(d.label):vis.add(d.label);renderChart();};
+    el.onclick=()=>{document.querySelectorAll("#pnlCtl [data-v]").forEach(x=>x.classList.remove("on"));const d=pnlChart.data.datasets[i];vis.has(d.label)?vis.delete(d.label):vis.add(d.label);renderChart();};
     el.onmouseenter=()=>{pnlChart.data.datasets.forEach((d,j)=>d.borderWidth=j===i?3.5:1);pnlChart.update("none");};
     el.onmouseleave=()=>{pnlChart.data.datasets.forEach(d=>d.borderWidth=2.2);pnlChart.update("none");};});
 }
@@ -292,8 +292,8 @@ function setVis(mode){
 }
 document.querySelectorAll("#pnlCtl .tab").forEach(t=>t.onclick=()=>{
   if(t.dataset.r!=null){pnlRange=+t.dataset.r;document.querySelectorAll("#pnlCtl [data-r]").forEach(x=>x.classList.toggle("on",x===t));
-    const el=$("pnlInner");el.style.width="";renderChart();}
-  else{setVis(t.dataset.v);}
+    $("pnlInner").style.width="0px";renderChart();}
+  else{document.querySelectorAll("#pnlCtl [data-v]").forEach(x=>x.classList.toggle("on",x===t));setVis(t.dataset.v);}
 });
 function renderChart(){
   if(!window.Chart||!S)return;
