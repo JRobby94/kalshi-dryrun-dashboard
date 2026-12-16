@@ -363,17 +363,17 @@ function renderPicks(){
 }
 function simulate(keys,W,mode,risk,fixedC,dedupe){
   const tr=T.filter(t=>keys.has(key(t.m,t.s))&&t.c>0).sort((a,b)=>(a.o||a.t)<(b.o||b.t)?-1:1);
-  const used=new Set();let w=W,peak=W,dd=0,n=0,wins=0;const t0=tr.length?new Date(tr[0].o||tr[0].t).getTime():Date.now();const pts=[{x:t0,y:W}];
+  const used=new Set();let w=W,peak=W,dd=0,n=0,wins=0,winSum=0,lossSum=0,skipped=0;const t0=tr.length?new Date(tr[0].o||tr[0].t).getTime():Date.now();const pts=[{x:t0,y:W}];
   // apply P&L at close time, size at open time
   const events=[];
   for(const t of tr){ if(dedupe&&t.k){if(used.has(t.k))continue;used.add(t.k);} events.push(t); }
   const pend=[];events.forEach(t=>pend.push(t));
   pend.sort((a,b)=>(a.t<b.t?-1:1));
   for(const t of pend){ if(w<=0)break;
-    const c=mode==="fixed"?fixedC:Math.floor(w*risk/Math.max(.01,t.e)); if(c<1)continue;
-    const pnl=c*(t.p/t.c); w+=pnl; n++; if(pnl>0)wins++; peak=Math.max(peak,w); dd=Math.max(dd,(peak-w)/peak);
+    const c=mode==="fixed"?fixedC:Math.floor(w*risk/Math.max(.01,t.e)); if(c<1){skipped++;continue;}
+    const pnl=c*(t.p/t.c); w+=pnl; n++; if(pnl>0){wins++;winSum+=pnl}else lossSum+=pnl; peak=Math.max(peak,w); dd=Math.max(dd,(peak-w)/peak);
     pts.push({x:new Date(t.t).getTime(),y:+w.toFixed(2)}); }
-  return {w,n,wins,dd,pts,t0};
+  return {w,n,wins,dd,pts,t0,winSum,lossSum,skipped};
 }
 function runSim(){
   if(!S)return;
@@ -387,13 +387,16 @@ function runSim(){
     <div><div class="sm">Worst drop</div><div class="v dn">-${(100*combo.dd).toFixed(1)}%</div></div>`;
   const days=Math.max(1/24,(Date.now()-combo.t0)/864e5), perDay=p/days, g=combo.w>0?Math.pow(combo.w/W,1/days)-1:-1;
   $("simSpan").innerHTML=combo.n?`Data covers <b>${days>=1?days.toFixed(1)+" days":(days*24).toFixed(1)+" hours"}</b> (since ${new Date(combo.t0).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} CT) · ${(combo.n/days).toFixed(0)} trades/day · avg ${sgn(perDay)}/day`+(days<3?` · <span style="color:#f59e0b">under 3 days of data, projections are very rough</span>`:""):"";
+  const L=combo.n-combo.wins;
+  if(combo.n) $("simSpan").innerHTML+=`<br>How the ending wallet is built: ${money(W)} start <span class="up">+ ${combo.wins} wins (${money(combo.winSum)}, avg ${money(combo.wins?combo.winSum/combo.wins:0)})</span> <span class="dn">− ${L} losses (${money(-combo.lossSum)}, avg ${money(L?-combo.lossSum/L:0)})</span> = <b>${money(combo.w)}</b>`+
+    (combo.skipped?` · <span style="color:#f59e0b">${combo.skipped} trades skipped: wallet too small to buy 1 contract at that risk %</span>`:"");
   const big=v=>Math.abs(v)>=1e9?(v<0?"< -$1B":"> $1B"):Math.abs(v)>=1e6?(v<0?"-$":"$")+(Math.abs(v)/1e6).toFixed(1)+"M":money(v);
   const H=[["Day",1],["Week",7],["Month",30],["Year",365]];
   const flat=H.map(([,d])=>W+perDay*d), comp=H.map(([,d])=>W*Math.pow(1+g,d));
   $("simProj").innerHTML=combo.n?`<div class="h l">If it keeps pace</div>${H.map(([h])=>`<div class="h">${h}</div>`).join("")}
     <div class="l">Profit (flat $/day)</div>${flat.map(v=>`<div class="${cls(v-W)}">${big(v-W)}</div>`).join("")}
     <div class="l">Wallet (flat)</div>${flat.map(v=>`<div>${big(Math.max(0,v))}</div>`).join("")}
-    <div class="l">Wallet (compounding)</div>${comp.map(v=>`<div class="${cls(v-W)}">${big(v)}</div>`).join("")}`:"";
+    ${mode==="risk"?`<div class="l">Wallet (compounding)</div>${comp.map((v,i)=>i===3?`<div class="sm" title="not meaningful this far out">n/a</div>`:`<div class="${cls(v-W)}">${big(v)}</div>`).join("")}`:""}`:"";
   if(!window.Chart)return;
   const ds=[{label:"Your combo",data:combo.pts,borderColor:"#ffffff",backgroundColor:"#ffffff",borderWidth:3,pointRadius:0,tension:.1}];
   [...picked].forEach(k=>{const s=simulate(new Set([k]),W,mode,risk,fc,false);
