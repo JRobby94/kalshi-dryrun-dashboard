@@ -117,6 +117,13 @@ input[type=range]{width:100%}
 .toast.l{border-left-color:var(--dn)}
 @keyframes in{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
 footer{color:var(--dim);font-size:.75rem;line-height:1.6;margin-top:22px}
+.tlog{margin-top:10px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tlog table{width:100%;border-collapse:collapse;font-size:.8rem}
+.tlog th{position:sticky;top:0;background:#1b2130;color:#9fb0c8;font-weight:600;text-align:right;padding:5px 8px}
+.tlog td{padding:4px 8px;text-align:right;border-top:1px solid #ffffff0d;white-space:nowrap}
+.tlog th:nth-child(-n+3),.tlog td:nth-child(-n+3){text-align:left}
+.tbtn{display:inline-block;margin:8px 8px 0 0;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:#ffffff0a;color:#cdd6e6;font-size:.78rem;cursor:pointer}
+.tbtn:hover{background:#ffffff18}
 </style>
 </head>
 <body><div class="wrap">
@@ -252,6 +259,21 @@ let S=null,T=[],P=null,tab="All",open=new Set(),seen=null,colors={},pnlChart=nul
 
 function norm(r){const start=r.start!=null?r.start:100;
   return {...r,start,cur:r.cur!=null?r.cur:start+r.pnl,roi:r.roi!=null?r.roi:100*r.pnl/start,fixed:r.fixed!=null?r.fixed:!WALLET.has(r.name)};}
+const dt=d=>new Date(d).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+let logOpen=new Set(),logAll=new Set();
+function tradesOf(m,s){return T.filter(t=>t.m===m&&t.s===s).sort((a,b)=>new Date(b.t)-new Date(a.t));}
+function tradeLog(m,s,k){
+  const tr=tradesOf(m,s); if(!tr.length) return `<div class="mini"><span>No settled trades yet.</span></div>`;
+  const shown=logAll.has(k)?tr:tr.slice(0,50);
+  const rows=shown.map(t=>{const cost=t.e*t.c;const r=t.p>0?'<span class="up">Win</span>':'<span class="dn">Loss</span>';
+    return `<tr><td>${dt(t.o||t.t)}</td><td>${t.u||""} ${t.k?`<span class="sm" style="opacity:.6">${t.k.split("-").slice(1).join("-")}</span>`:""}</td><td>${(t.side||"").toUpperCase()}</td>
+      <td>${(+t.c).toFixed(0)}</td><td>${(100*t.e).toFixed(1)}¢</td><td>${money(cost)}</td><td>${r}</td><td class="${cls(t.p)}">${sgn(t.p)}</td><td>${dt(t.t)}</td></tr>`}).join("");
+  return `<div class="tlog"><table><thead><tr><th>Opened (CT)</th><th>Market · contract</th><th>Side</th><th>Qty</th><th>Avg entry</th><th>Cost</th><th>Result</th><th>P&amp;L</th><th>Settled</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${tr.length>50?`<span class="tbtn" data-all="${k}">${logAll.has(k)?"Show last 50":`Show all ${tr.length}`}</span>`:""}<span class="tbtn" data-csv="${k}">Download CSV</span>`;
+}
+function csvOf(k){const [m,s]=k.split("|");const tr=tradesOf(m,s);
+  const lines=["opened_ct,settled_ct,market,coin,contract,side,contracts,avg_entry,cost,pnl,result"].concat(tr.map(t=>[dt(t.o||t.t),dt(t.t),t.m,t.u||"",t.k||"",t.side||"",t.c,t.e,(t.e*t.c).toFixed(2),t.p.toFixed(2),t.p>0?"win":"loss"].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"}));a.download=`${s}_${m.replace(/\W+/g,"_")}_trades.csv`;a.click();}
 function statsFor(m,s){
   const tr=T.filter(t=>t.m===m&&t.s===s), now=Date.now();
   let cum=0,peak=0,dd=0,streak=0,lstreak=0,cl=0;
@@ -298,11 +320,16 @@ function renderTop(){
       const by=Object.entries(st.by).sort((a,b)=>b[1].p-a[1].p);
       h+=`<div class="def">${DEF[r.name]||"No description yet."}
         <div class="mini"><span>Longest losing run: ${st.lstreak}</span><span>Biggest drop from peak: ${money(st.dd)}</span><span>Last 24h: ${sgn(st.p24)} on ${st.n24} trades</span></div>
-        ${by.length>1?`<div class="mini">${by.map(([u,b])=>`<span>${u}: <b class="${cls(b.p)}">${sgn(b.p)}</b> · ${b.w}/${b.n}</span>`).join("")}</div>`:""}</div>`;
+        ${by.length>1?`<div class="mini">${by.map(([u,b])=>`<span>${u}: <b class="${cls(b.p)}">${sgn(b.p)}</b> · ${b.w}/${b.n}</span>`).join("")}</div>`:""}
+        <span class="tbtn" data-log="${k}">${logOpen.has(k)?"Hide trade log":`Show trade log (${st.tr.length})`}</span>
+        ${logOpen.has(k)?tradeLog(r.market,r.name,k):""}</div>`;
     }
   });
   $("board").innerHTML=h;
   document.querySelectorAll(".row[data-k]").forEach(el=>el.onclick=()=>{const k=el.dataset.k;open.has(k)?open.delete(k):open.add(k);renderTop();});
+  document.querySelectorAll("[data-log]").forEach(el=>el.onclick=e=>{e.stopPropagation();const k=el.dataset.log;logOpen.has(k)?logOpen.delete(k):logOpen.add(k);renderTop();});
+  document.querySelectorAll("[data-all]").forEach(el=>el.onclick=e=>{e.stopPropagation();const k=el.dataset.all;logAll.has(k)?logAll.delete(k):logAll.add(k);renderTop();});
+  document.querySelectorAll("[data-csv]").forEach(el=>el.onclick=e=>{e.stopPropagation();csvOf(el.dataset.csv);});
   const t=new Date(S.updated_utc),age=(Date.now()-t)/60000;
   $("upd").textContent=age>20?`no update for ${Math.round(age)} min`:`Live · updated ${ct(t)} CT`;
   $("dot").className="dot"+(age>20?" stale":"");
